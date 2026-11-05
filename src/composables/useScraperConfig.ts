@@ -12,7 +12,7 @@ import {
     testVehicleConnection,
     updateVehicleConfig
 } from '@/api/vehicles';
-import { ref } from 'vue';
+import { onUnmounted, ref, watch  } from 'vue';
 
 export interface ParsingRule {
     id?: string
@@ -356,20 +356,59 @@ export function useScraperConfig() {
         }
     }
 
+    let pollTimer: ReturnType<typeof setInterval> | null = null
+
+    const stopPolling = () => {
+        if (pollTimer) {
+            clearInterval(pollTimer)
+            pollTimer = null
+        }
+    }
+
+    // 只更新 stats，不動表單，避免覆蓋使用者尚未保存的編輯
+    const refreshStats = async () => {
+        const id = selectedConfigId.value
+        if (!id) return
+        const res = await getVehicleConfigById(id)
+        const data = res?.data || res
+        if (selectedConfigId.value !== id) return // 期間切換了配置就丟棄
+        if (selectedConfig.value) {
+            selectedConfig.value = { ...selectedConfig.value, stats: data.stats }
+        }
+    }
+
+    const startPolling = () => {
+        stopPolling()
+        pollTimer = setInterval(async () => {
+            try {
+                await refreshStats()
+                if (selectedConfig.value?.stats?.status !== 'running') {
+                    stopPolling()
+                }
+            } catch {
+                stopPolling()
+            }
+        }, 3000)
+    }
+
     const executeScrape = async () => {
         if (!selectedConfigId.value) {
             showError('请先选择或保存一个配置再执行爬虫')
             return
         }
         try {
-            showInfo('开始执行爬虫任务...')
             const result = await executeVehicleScrape(selectedConfigId.value)
-            showSuccess('爬虫任务执行完成')
+            showInfo('爬虫任务已启动')
+            await refreshStats()   // 後端已先寫入 running 紀錄，這裡會立刻顯示「运行中」
+            startPolling()
             return result
         } catch (error: any) {
             showError('执行爬虫失败: ' + (error?.message || '未知错误'))
         }
     }
+
+    onUnmounted(stopPolling)
+    watch(selectedConfigId, stopPolling)
 
     const testConnection = async () => {
         if (!selectedConfigId.value) {

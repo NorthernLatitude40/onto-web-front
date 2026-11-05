@@ -95,11 +95,12 @@
         <!-- Action Buttons -->
         <div class="action-buttons">
           <Button @click="showCreateConfigForm" variant="default" size="sm">
-            <PlusIcon class="mr-2 h-4 w-4" /> 新增爬虫配置
+            <PlusIcon class="mr-2 h-4 w-4" /> 新增配置
           </Button>
-          <Button @click="handleBatchImport" variant="outline" size="sm">
+          <!-- 批次导入暂不启用 -->
+          <!-- <Button @click="handleBatchImport" variant="outline" size="sm">
             <FolderOpenIcon class="mr-2 h-4 w-4" /> 批次导入
-          </Button>
+          </Button> -->
           <Button @click="refreshConfigs" variant="outline" size="sm">
             <RefreshCwIcon class="mr-2 h-4 w-4" /> 重新整理
           </Button>
@@ -146,9 +147,9 @@
             <div v-if="selectedConfig" class="status-badge-container">
               <span
                 class="status-badge"
-                :class="getStatusClass(selectedConfig.status)"
+                :class="getStatusClass(selectedConfig.stats?.status ?? 'idle')"
               >
-                {{ getStatusText(selectedConfig.status) }}
+                {{ getStatusText(selectedConfig.stats?.status ?? "idle") }}
               </span>
             </div>
 
@@ -176,8 +177,8 @@
                 <span class="stat-label">上次执行时间:</span>
                 <span class="stat-value">
                   {{
-                    selectedConfig.last_run_at
-                      ? formatDate(selectedConfig.last_run_at)
+                    selectedConfig.stats?.last_run_at
+                      ? formatDate(selectedConfig.stats.last_run_at)
                       : "未执行"
                   }}
                 </span>
@@ -186,8 +187,8 @@
                 <span class="stat-label">成功率:</span>
                 <span class="stat-value success-rate">
                   {{
-                    selectedConfig.success_rate !== undefined
-                      ? `${selectedConfig.success_rate}%`
+                    selectedConfig.stats?.success_rate != null
+                      ? `${Math.round(selectedConfig.stats.success_rate * 100)}%`
                       : "N/A"
                   }}
                 </span>
@@ -195,11 +196,7 @@
               <div class="stat-item">
                 <span class="stat-label">已抓取笔数:</span>
                 <span class="stat-value">
-                  {{
-                    selectedConfig.items_scraped !== undefined
-                      ? selectedConfig.items_scraped
-                      : "0"
-                  }}
+                  {{ selectedConfig.stats?.total_items ?? 0 }}
                 </span>
               </div>
             </div>
@@ -249,7 +246,8 @@
                   <TabsTrigger value="basic">基本设定</TabsTrigger>
                   <TabsTrigger value="steps">步骤流程</TabsTrigger>
                   <TabsTrigger value="parsing">数据解析规则</TabsTrigger>
-                  <TabsTrigger value="multi-parser">多解析器规则</TabsTrigger>
+                  <!-- 多解析器规则暂时隐藏 -->
+                  <!-- <TabsTrigger value="multi-parser">多解析器规则</TabsTrigger> -->
                 </TabsList>
               </div>
 
@@ -284,7 +282,8 @@
                   />
                 </TabsContent>
 
-                <TabsContent value="multi-parser" class="mt-0">
+                <!-- 多解析器规则暂时隐藏 -->
+                <!-- <TabsContent value="multi-parser" class="mt-0">
                   <MultiParserTab
                     :steps="steps"
                     @add-rule="addMultiParserRule"
@@ -293,7 +292,7 @@
                         steps[stepIndex].multi_parser_rules.splice(ruleIndex, 1)
                     "
                   />
-                </TabsContent>
+                </TabsContent> -->
               </div>
             </Tabs>
           </div>
@@ -502,14 +501,17 @@ const {
 //       }
 //       groups[project.group].push(project);
 //     }
-  //   });
+//   });
 
-  //  return groups;
+//  return groups;
 // });
 
 // 处理新项目/分组创建成功
 // 3. handleProjectCreated 去重，避免和 composable 重複 push
-const handleProjectCreated = (newProject: { id: string | number; name: string }) => {
+const handleProjectCreated = (newProject: {
+  id: string | number;
+  name: string;
+}) => {
   if (!projects.value.some((p) => String(p.id) === String(newProject.id))) {
     projects.value.push(newProject);
   }
@@ -525,7 +527,6 @@ const handleProjectDelete = async (projectId: string | number) => {
     console.error("删除项目失败", error);
   }
 };
-
 
 // 顯示輔助函數
 const formatDate = (dateString: string) => {
@@ -593,7 +594,7 @@ watch(selectedProjectId, () => {
 
 onMounted(() => {
   // 先確保專案列表最新
-   init();
+  init();
 });
 </script>
 
