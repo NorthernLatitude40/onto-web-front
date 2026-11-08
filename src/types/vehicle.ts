@@ -43,6 +43,11 @@ export interface Step {
   headers_json: string;
   wait_selector?: string;
   script?: string;
+  playwright_headers?: string;
+  proxy?: string;
+  timeout?: number;
+  user_agent?: string;
+  viewport?: string;
   parsing_rules: ParsingRule[] | { id?: string; name: string; jsonpath?: string; css_selector?: string; xpath?: string; regex?: string; output_field: string; required?: boolean }[];
   multi_parser_rules: any[];
   delay?: number;
