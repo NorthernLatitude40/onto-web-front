@@ -20,8 +20,10 @@
         >
           <template #header>
             <div class="flex items-center gap-2">
-              <span class="font-medium text-gray-800">步骤 {{ index + 1 }}</span>
-              <span class="step-name" v-if="step.name">{{ step.name }}</span>
+              <span class="font-medium text-gray-800"
+                >步骤 {{ index + 1 }}</span
+              >
+              <span class="step-name" v-if="step.step_name">{{ step.step_name }}</span>
               <div class="ml-auto flex gap-2">
                 <Button
                   @click="$emit('duplicate', index)"
@@ -45,7 +47,7 @@
             <div class="form-group full-width mb-3">
               <Label>步骤名称</Label>
               <Input
-                v-model="step.name"
+                v-model="step.step_name"
                 placeholder="例如: 初始请求, 详情页抓取"
               />
             </div>
@@ -89,7 +91,7 @@ import {
 } from "@/components/ui/select";
 import type { Step } from "@/composables/useScraperConfig";
 import { CopyIcon, PlusIcon, Trash2Icon } from "@lucide/vue";
-import { computed, type Component } from "vue";
+import { computed, watch, type Component } from "vue";
 import StepApiFields from "./StepApiFields.vue";
 import StepPlaywrightFields from "./StepPlaywrightFields.vue";
 
@@ -97,7 +99,7 @@ const props = withDefaults(defineProps<{ steps: Step[] }>(), {
   steps: () => [],
 });
 
-defineEmits([
+const emit = defineEmits([
   "add",
   "remove",
   "duplicate",
@@ -106,6 +108,7 @@ defineEmits([
   "dragenter",
   "dragend",
   "drop",
+  "update:steps",
 ]);
 
 const fieldComponents: Record<string, Component> = {
@@ -114,4 +117,48 @@ const fieldComponents: Record<string, Component> = {
 };
 
 const stepList = computed(() => props.steps as any[]);
+
+// Handle mode switching and preserve parsing_rules
+watch(
+  () => props.steps.map((s) => s.mode),
+  (newModes, oldModes) => {
+    newModes.forEach((newMode, index) => {
+      const oldMode = oldModes[index];
+      if (oldMode && newMode !== oldMode) {
+        // Mode changed - preserve parsing_rules
+        emit("update:steps", updateStepMode(index, newMode));
+      }
+    });
+  },
+  { deep: true },
+);
+
+function updateStepMode(stepIndex: number, newMode: string) {
+  const steps = [...props.steps];
+  const step = steps[stepIndex] as any;
+
+  // Extract parsing_rules before mode switch
+  let parsingRules: any = null;
+  if (step.parsing_rules) {
+    if (Array.isArray(step.parsing_rules)) {
+      parsingRules = [...step.parsing_rules];
+    } else {
+      parsingRules = { ...step.parsing_rules };
+    }
+  }
+
+  // Update mode
+  step.mode = newMode as "api" | "playwright";
+
+  // Restore parsing_rules after mode switch
+  if (parsingRules) {
+    if (Array.isArray(parsingRules)) {
+      step.parsing_rules = parsingRules;
+    } else {
+      step.parsing_rules = parsingRules;
+    }
+  }
+
+  return steps;
+}
 </script>

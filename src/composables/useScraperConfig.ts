@@ -12,7 +12,7 @@ import {
     testVehicleConnection,
     updateVehicleConfig
 } from '@/api/vehicles';
-import { onUnmounted, ref, watch  } from 'vue';
+import { onUnmounted, ref, watch } from 'vue';
 
 export interface ParsingRule {
     id?: string
@@ -277,6 +277,19 @@ export function useScraperConfig() {
                 headers: data.headers || {},
                 is_active: data.is_active !== undefined ? data.is_active : true,
                 mode: data.mode || 'api',
+            };
+            
+            // Ensure all required fields are populated from the complete config structure
+            if (data.action_config) {
+                formData.value = {
+                    ...formData.value,
+                    target_url: data.action_config.url || '',
+                    method: data.action_config.method || 'GET',
+                    params_json: typeof data.action_config.params === 'string' ? data.action_config.params : JSON.stringify(data.action_config.params || {}),
+                    headers_json: typeof data.action_config.headers === 'string' ? data.action_config.headers : JSON.stringify(data.action_config.headers || {}),
+                    wait_selector: data.action_config.wait_selector || '',
+                    script: data.action_config.script || '',
+                };
             }
             if (data.steps?.length > 0) {
                 steps.value = data.steps.map((step: any, idx: number) => {
@@ -290,17 +303,51 @@ export function useScraperConfig() {
                         rules = [{ name: '默认解析规则', jsonpath: '', output_field: 'field' }]
                     }
 
+                    // Handle action_config (new unified format) or legacy fields
+                    let target_url = ''
+                    let method = 'GET'
+                    let params_obj = {}
+                    let headers_obj = {}
+                    let wait_selector = ''
+                    let script = ''
+                    let playwright_headers = ''
+
+                    if (step.action_config) {
+                        // New unified format with action_config
+                        const config = step.action_config
+                        target_url = config.url || ''
+                        method = config.method || 'GET'
+                        params_obj = config.params || {}
+                        headers_obj = config.headers || {}
+
+                        if (config.type === 'playwright') {
+                            wait_selector = config.wait_selector || ''
+                            script = config.script || ''
+                            playwright_headers = config.playwright_headers || ''
+                        }
+                    } else {
+                        // Legacy format with individual fields
+                        target_url = step.target_url || ''
+                        method = step.method || 'GET'
+                        params_obj = step.params || {}
+                        headers_obj = step.headers || {}
+                        wait_selector = step.wait_selector || ''
+                        script = step.script || ''
+                    }
+
                     return {
                         ...step,
                         id: String(step.id || `step${idx + 1}`),
                         name: step.name || '未命名步骤',
-                        mode: step.mode || 'api',
-                        target_url: step.target_url || '',
-                        method: step.method || 'GET',
-                        params_json: typeof step.params_json === 'string' ? step.params_json : JSON.stringify(step.params || {}),
-                        headers_json: typeof step.headers_json === 'string' ? step.headers_json : JSON.stringify(step.headers || {}),
-                        wait_selector: step.wait_selector || '',
-                        script: step.script || '',
+                        step_name: step.name || '未命名步骤',
+                        mode: step.mode || (step.action_config?.action_type === 'api' ? 'api' : 'playwright'),
+                        target_url: target_url,
+                        method: method,
+                        params_json: typeof step.params_json === 'string' ? step.params_json : JSON.stringify(params_obj),
+                        headers_json: typeof step.headers_json === 'string' ? step.headers_json : JSON.stringify(headers_obj),
+                        wait_selector: wait_selector,
+                        script: script,
+                        playwright_headers: playwright_headers,
                         parsing_rules: rules,
                         multi_parser_rules: step.multi_parser_rules || [],
                     }
@@ -320,13 +367,50 @@ export function useScraperConfig() {
             ...formData.value,
             group_id: selectedProjectId.value,
             steps: steps.value.map(step => ({
-                ...step,
+                id: step.id,
+                name: step.name,
+                mode: step.mode, // Legacy field for backward compatibility
+                target_url: step.target_url, // Legacy field for backward compatibility
+                method: step.method, // Legacy field for backward compatibility
+                params_json: step.params_json,
+                headers_json: step.headers_json,
                 params: (() => {
                     try { return JSON.parse(step.params_json ?? '{}') } catch { return {} }
                 })(),
                 headers: (() => {
                     try { return JSON.parse(step.headers_json ?? '{}') } catch { return {} }
-                })()
+                })(),
+                parsing_rules: step.parsing_rules,
+                delay: step.delay,
+                retry_count: step.retry_count,
+                target_model: step.target_model,
+                action_config: (() => {
+                    // Build action_config based on mode
+                    if (step.mode === 'api') {
+                        return {
+                            type: 'api',
+                            url: step.target_url || '',
+                            method: step.method || 'GET',
+                            params: (() => {
+                                try { return JSON.parse(step.params_json ?? '{}') } catch { return {} }
+                            })(),
+                            headers: (() => {
+                                try { return JSON.parse(step.headers_json ?? '{}') } catch { return {} }
+                            })(),
+                        }
+                    } else if (step.mode === 'playwright') {
+                        return {
+                            type: 'playwright',
+                            url: step.target_url || '',
+                            wait_selector: step.wait_selector || '',
+                            script: step.script || '',
+                            playwright_headers: step.playwright_headers || '',
+                        }
+                    }
+                    return null
+                })(),
+                params_json: step.params_json,
+                headers_json: step.headers_json,
             }))
         }
     }

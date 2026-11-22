@@ -12,7 +12,9 @@ export const getVehicleConfigs = async (): Promise<VehicleConfig[]> => {
         timeout: 30000 // 延长到 30 秒
     });
     console.log('Raw API Response:', JSON.stringify(response));
-    return response as unknown as VehicleConfig[];
+    // Filter out soft-deleted and inactive configurations
+    const data = Array.isArray(response) ? response : (response?.data || []);
+    return data.filter((config: any) => !config.is_deleted && config.is_active) as VehicleConfig[];
 };
 
 /**
@@ -36,7 +38,9 @@ export const getVehicleConfigByGroupId = async (id: string) => {
     const response = await service.get(`/vehicles/scrape/select_configs/${id}`, {
         timeout: 30000 // 延长到 30 秒
     });
-    return response;
+    // Filter out soft-deleted and inactive configurations
+    const data = Array.isArray(response) ? response : (response?.data || []);
+    return data.filter((config: any) => !config.is_deleted && config.is_active);
 };
 
 /**
