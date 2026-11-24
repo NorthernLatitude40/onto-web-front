@@ -24,7 +24,7 @@ export interface ParsingRule {
     output_field: string
     required?: boolean
     // 字段映射 UI 写入的数据
-    mappings?: Array<{ source_key: string; target_field: string; model_id?: string }>
+    mappings?: Array<{ source_key: string; target_field: string; type?: string; model_id?: string }>
     target_model?: string // 每一个解析规则对应的一个目标表模型
 }
 

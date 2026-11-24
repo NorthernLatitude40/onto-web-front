@@ -76,7 +76,7 @@
           步骤 {{ index + 1 }}: {{ step.name || "未命名" }}
         </h5>
 
-        <div class="rule-section mb-2">
+        <div v-if="step.mode === 'api'" class="rule-section mb-2">
           <Label>字段映射配置 (API)</Label>
 
           <!-- 目标数据库模型（支持多选） -->
@@ -360,7 +360,7 @@
                               class="px-2 py-1.5 text-sm rounded hover:bg-blue-50 cursor-pointer break-all"
                               :class="{
                                 'bg-blue-50 font-medium text-blue-600':
-                                  field.key ===
+                                  field.key ==
                                   selectedSource(
                                     step,
                                     target.name,
@@ -502,6 +502,74 @@
             rows="2"
           />
         </div>
+
+        <!-- Playwright/HTML Mappings Editor -->
+        <div v-if="step.mode === 'playwright'" class="rule-section mb-2 mt-4">
+          <Label>字段映射（Mappings）</Label>
+          <p class="text-sm text-gray-600 mb-3">Playwright / HTML 元素属性映射配置</p>
+
+          <!-- Mappings List -->
+          <div v-if="mappingList(step).length > 0" class="space-y-2 mb-3">
+            <div
+              v-for="(mapping, mappingIndex) in mappingList(step)"
+              :key="`${step.id}-mapping-${mappingIndex}`"
+              class="flex items-center gap-2 p-2 bg-gray-50 rounded border"
+            >
+              <div class="flex-1 grid grid-cols-4 gap-2">
+                <select
+                  v-model="mapping.type"
+                  class="h-9 w-full rounded-md border border-gray-300 px-2 text-sm bg-white text-gray-900"
+                >
+                  <option value="css">CSS Selector</option>
+                  <option value="xpath">XPath</option>
+                </select>
+
+                <input
+                  v-model="mapping.source_key"
+                  type="text"
+                  placeholder="源键 (e.g., title, price)"
+                  class="h-9 w-full rounded-md border border-gray-300 px-2 text-sm bg-white text-gray-900"
+                />
+
+                <input
+                  v-model="mapping.target_field"
+                  type="text"
+                  placeholder="目标字段 (e.g., name, price)"
+                  class="h-9 w-full rounded-md border border-gray-300 px-2 text-sm bg-white text-gray-900"
+                />
+
+                <select
+                  v-model="mapping.attr"
+                  class="h-9 w-full rounded-md border border-gray-300 px-2 text-sm bg-white text-gray-900"
+                >
+                  <option value="text">text</option>
+                  <option value="href">href</option>
+                  <option value="title">title</option>
+                  <option value="value">value</option>
+                  <option value="innerHTML">innerHTML</option>
+                </select>
+              </div>
+
+              <Button
+                variant="destructive"
+                size="sm"
+                @click="removeMapping(index, mappingIndex)"
+                class="shrink-0"
+              >
+                删除
+              </Button>
+            </div>
+          </div>
+
+          <!-- Add New Mapping Button -->
+          <button
+            type="button"
+            @click="addMapping(index, step)"
+            class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors mt-2"
+          >
+            添加新映射
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -553,6 +621,7 @@ interface SourceField {
 interface Mapping {
   source_key: string;
   target_field: string;
+  type?: string; // selector type: 'css_selector', 'css', 'xpath'
   model_id?: string;
 }
 
@@ -979,6 +1048,62 @@ const isCustomField = (
   return flag !== undefined
     ? flag
     : isCustomSource(findMapping(step, target, modelId)?.source_key);
+}
+
+// Helper function to get mappings from step's parsing rules
+const mappingList = (step: any): Mapping[] => {
+  const rules = rulesList(step);
+  return rules[0]?.mappings || [];
+};
+
+// Add a new mapping to the step's first parsing rule
+const addMapping = (index: number, step: any) => {
+  const newSteps = [...props.steps];
+  const currentRules = [...rulesList(step)];
+  
+  if (currentRules.length === 0) {
+    currentRules.push({
+      name: "默认解析规则",
+      jsonpath: "$.vehicle.name",
+      output_field: "model_name",
+      target_model: step.target_model || "pricing_inventory",
+      mappings: [],
+    });
+  }
+  
+  // Add new mapping to the first rule
+  if (!currentRules[0].mappings) {
+    currentRules[0].mappings = [];
+  }
+  
+  currentRules[0].mappings.push({
+    type: "css",
+    source_key: "",
+    target_field: "",
+    attr: "text",
+  });
+  
+  newSteps[index] = {
+    ...step,
+    parsing_rules: currentRules,
+  };
+  emit("update:steps", newSteps);
+};
+
+// Remove a mapping from the step's first parsing rule
+const removeMapping = (index: number, mappingIndex: number) => {
+  const newSteps = [...props.steps];
+  const step = newSteps[index];
+  const currentRules = [...rulesList(step)];
+  
+  if (currentRules.length > 0 && Array.isArray(currentRules[0].mappings)) {
+    currentRules[0].mappings.splice(mappingIndex, 1);
+    newSteps[index] = {
+      ...step,
+      parsing_rules: currentRules,
+    };
+    emit("update:steps", newSteps);
+  }
 };
 
 const selectedSource = (
