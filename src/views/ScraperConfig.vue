@@ -397,7 +397,6 @@ import { onMounted, ref, watch } from "vue";
 // 子组件引入
 import BasicSettingsTab from "@/components/scraper/BasicSettingsTab.vue";
 import CreateProjectDialog from "@/components/scraper/CreateProjectDialog.vue";
-import MultiParserTab from "@/components/scraper/MultiParserTab.vue";
 import ParsingRulesTab from "@/components/scraper/ParsingRulesTab.vue";
 import StepsWorkflowTab from "@/components/scraper/StepsWorkflowTab.vue";
 
@@ -426,7 +425,6 @@ import {
   AlertCircle,
   CheckCircle2,
   FileSearchIcon,
-  FolderOpenIcon,
   FolderPlusIcon,
   Info,
   Loader2Icon,
@@ -470,14 +468,12 @@ const {
   addStep,
   removeStep,
   duplicateStep,
-  addMultiParserRule,
   handleDragStart,
   handleDragOver,
   handleDragEnter,
   handleDragEnd,
   handleDrop,
   refreshConfigs,
-  handleBatchImport,
   isImportDialogOpen,
   handleFileChange,
   parseAndImportConfig,

@@ -47,6 +47,7 @@ export interface Step {
     headers_json: string
     wait_selector?: string
     script?: string
+    playwright_headers?: string
     parsing_rules: ParsingRule[] // 修改为列表形式
     multi_parser_rules: MultiParserRule[]
     delay?: number
@@ -100,6 +101,7 @@ export function useScraperConfig() {
         headers: {},
         is_active: true,
         mode: 'api',
+        method: 'GET',
     })
 
     const steps = ref<Step[]>([
@@ -154,6 +156,7 @@ export function useScraperConfig() {
             headers: {},
             is_active: true,
             mode: 'api',
+            method: 'GET',
         }
         steps.value = [{
             id: 'step1',
@@ -277,20 +280,9 @@ export function useScraperConfig() {
                 headers: data.headers || {},
                 is_active: data.is_active !== undefined ? data.is_active : true,
                 mode: data.mode || 'api',
+                method: data.method || 'GET',
             };
             
-            // Ensure all required fields are populated from the complete config structure
-            if (data.action_config) {
-                formData.value = {
-                    ...formData.value,
-                    target_url: data.action_config.url || '',
-                    method: data.action_config.method || 'GET',
-                    params_json: typeof data.action_config.params === 'string' ? data.action_config.params : JSON.stringify(data.action_config.params || {}),
-                    headers_json: typeof data.action_config.headers === 'string' ? data.action_config.headers : JSON.stringify(data.action_config.headers || {}),
-                    wait_selector: data.action_config.wait_selector || '',
-                    script: data.action_config.script || '',
-                };
-            }
             if (data.steps?.length > 0) {
                 steps.value = data.steps.map((step: any, idx: number) => {
                     // 确保 parsing_rules 转换成数组格式
@@ -409,8 +401,6 @@ export function useScraperConfig() {
                     }
                     return null
                 })(),
-                params_json: step.params_json,
-                headers_json: step.headers_json,
             }))
         }
     }

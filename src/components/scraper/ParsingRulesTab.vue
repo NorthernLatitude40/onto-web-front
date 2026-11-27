@@ -623,6 +623,7 @@ interface Mapping {
   target_field: string;
   type?: string; // selector type: 'css_selector', 'css', 'xpath'
   model_id?: string;
+  attr?: string;
 }
 
 interface StepState {

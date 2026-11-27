@@ -55,7 +55,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { watch } from 'vue';
 import Label from '../ui/label/Label.vue';
 import Input from '../ui/input/Input.vue';
 import Textarea from '../ui/textarea/Textarea.vue';
