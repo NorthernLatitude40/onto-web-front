@@ -4,60 +4,8 @@
     <div class="form-group full-width mb-6">
       <Label>数据解析规则</Label>
       <p class="rule-description">
-        支持多种解析器混用。每个步骤可以配置不同的解析规则，或使用全局规则
+        支持多种解析器混用。每个步骤可以配置不同的解析规则
       </p>
-    </div>
-
-    <!-- Global Parsing Rules -->
-    <div class="form-group full-width mb-4">
-      <h4 class="section-title">全局解析规则</h4>
-      <p class="section-description">应用于所有步骤的默认解析规则</p>
-
-      <div class="rule-section mb-4">
-        <Label>JSONPath 规则 (API)</Label>
-        <Textarea
-          :model-value="jsonpath"
-          @update:model-value="$emit('update:jsonpath', $event)"
-          placeholder="$.data.items[*].title, $.results[0].id"
-          rows="3"
-        />
-      </div>
-
-      <div class="rule-section mb-4">
-        <Label>CSS Selector</Label>
-        <Textarea
-          v-model="globalParsingRules.css_selector"
-          placeholder=".product-item, .article"
-          rows="3"
-        />
-      </div>
-
-      <div class="rule-section mb-4">
-        <Label>XPath</Label>
-        <Textarea
-          v-model="globalParsingRules.xpath"
-          placeholder="//div[@class='content']"
-          rows="3"
-        />
-      </div>
-
-      <div class="rule-section mb-4">
-        <Label>正则表达式 (Regex)</Label>
-        <Textarea
-          v-model="globalParsingRules.regex"
-          placeholder='价格: "\$(\\d+\\.\\d{2})"\n日期: "(\\d{4}-\\d{2}-\\d{2})"'
-          rows="4"
-        />
-      </div>
-
-      <div class="rule-section mb-4">
-        <Label>JSON Schema 规则</Label>
-        <Textarea
-          v-model="globalParsingRules.json_schema"
-          placeholder="{...}"
-          rows="6"
-        />
-      </div>
     </div>
 
     <!-- Step-specific Parsing Rules -->
@@ -583,15 +531,9 @@ import service from "@/service/request";
 
 const props = defineProps<{
   steps: any[];
-  globalParsingRules: any;
-  jsonpath: string;
-  parsing_rules: any;
 }>();
 
 const emit = defineEmits([
-  "update:jsonpath",
-  "update:parsing_rules",
-  "update:globalParsingRules",
   "update:steps",
 ]);
 

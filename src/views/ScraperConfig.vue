@@ -276,9 +276,6 @@
                     :key="selectedConfigId ?? 'new'"
                     :steps="steps"
                     @update:steps="steps = $event"
-                    :global-parsing-rules="globalParsingRules"
-                    v-model:parsing_rules="parsing_rules"
-                    v-model:jsonpath="jsonpath"
                   />
                 </TabsContent>
 
