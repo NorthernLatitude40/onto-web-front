@@ -1,0 +1,11 @@
+# Frontend Rules (`miniprogram-1`)
+
+## API & Preview Alignment
+- Match field names and types with backend contract schemas (`dry-run` preview items, job status/results, and domain fields).
+- Render empty/loading/error states explicitly in preview and list components instead of silently swallowing empty responses.
+
+## Error Handling (RFC 7807)
+- When parsing API error responses, inspect RFC 7807 fields (`title`, `detail`, `status`) to surface clear user-facing feedback.
+
+## Scope & Safety
+- Keep changes scoped to the requested files and component behavior; do not touch `.env` or unrelated build artifacts.

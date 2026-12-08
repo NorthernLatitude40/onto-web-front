@@ -138,3 +138,30 @@ export const deleteVehicleGroup = async (groupName: string) => {
     return response.data;
 };
 
+// 6. 试抓预览 - 测试单步解析规则
+export interface DryRunRequest {
+    target_url: string;
+    proxy?: string;
+    timeout?: number;
+    container_selector?: string;
+    field_mappings: Array<{
+        source_field: string;
+        target_field: string;
+        selector?: string;
+        attr?: string;
+    }>;
+    limit?: number;
+}
+
+export interface DryRunResponse {
+    success: boolean;
+    total_matched: number;
+    preview_items: Array<Record<string, any>>;
+    error?: string;
+}
+
+export const dryRunScrape = async (request: DryRunRequest): Promise<DryRunResponse> => {
+    const response = await service.post<DryRunResponse>('/scraper/dry-run', request);
+    return response.data;
+};
+

@@ -20,9 +20,22 @@
         :key="`parsing-${stepKey(step, index)}`"
         class="step-parsing-rule mb-4 p-3 bg-gray-50 rounded"
       >
-        <h5 class="step-parsing-title">
-          步骤 {{ index + 1 }}: {{ step.name || "未命名" }}
-        </h5>
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <h5 class="step-parsing-title">
+            步骤 {{ index + 1 }}: {{ step.name || "未命名" }}
+          </h5>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            :disabled="!step.target_url || isPreviewing[stepKey(step, index)]"
+            @click="runDryRun(index, step)"
+          >
+            <EyeIcon class="h-4 w-4 mr-1" />
+            {{ isPreviewing[stepKey(step, index)] ? "预览中..." : "试抓预览" }}
+          </Button>
+        </div>
 
         <div v-if="step.mode === 'api'" class="rule-section mb-2">
           <Label>字段映射配置 (API)</Label>
@@ -47,14 +60,13 @@
               <button
                 type="button"
                 class="btn-outline ml-2"
-                @click="fetchDatabaseModels"
+                @click="fetchDatabaseModels(true)"
               >
                 重试
               </button>
             </div>
 
             <template v-else>
-              <!-- 模型列表为空时给出明确提示，而不是一个空白框 -->
               <div
                 v-if="availableDatabaseModels.length === 0"
                 class="mb-2 p-2 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded"
@@ -63,7 +75,7 @@
                 <button
                   type="button"
                   class="btn-outline ml-2"
-                  @click="fetchDatabaseModels"
+                  @click="fetchDatabaseModels(true)"
                 >
                   重新加载
                 </button>
@@ -451,16 +463,75 @@
           />
         </div>
 
+        <!-- Picker Session Integration -->
+        <div class="rule-section mb-2 mt-4">
+          <Label>可视化点选工具</Label>
+
+          <div class="mb-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              class="bg-blue-600 hover:bg-blue-700 text-white"
+              @click="startPickerSession(index, step)"
+            >
+              开始可视化点选
+            </Button>
+          </div>
+
+          <div
+            v-if="state.pickerSessionId"
+            class="mb-3 p-3 bg-green-50 rounded-lg border border-green-200"
+          >
+            <Label class="text-sm font-medium text-green-800 mb-2 block"
+              >从拾取会话填入</Label
+            >
+
+            <div class="grid grid-cols-1 gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <Label class="text-sm shrink-0">拾取会话 ID</Label>
+                <input
+                  type="text"
+                  v-model="state.pickerSessionId"
+                  readonly
+                  class="h-9 w-full rounded-md border border-gray-300 px-2 text-sm bg-white text-gray-900"
+                />
+              </div>
+              <div class="flex items-center justify-between">
+                <Label class="text-sm">允许部分匹配</Label>
+                <div class="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    v-model="state.allowPartial"
+                    class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                class="bg-green-600 hover:bg-green-700 text-white mt-2"
+                @click="fetchPickerData(index, step)"
+              >
+                拉取并回填
+              </Button>
+            </div>
+          </div>
+        </div>
+
         <!-- Playwright/HTML Mappings Editor -->
         <div v-if="step.mode === 'playwright'" class="rule-section mb-2 mt-4">
           <Label>字段映射（Mappings）</Label>
-          <p class="text-sm text-gray-600 mb-3">Playwright / HTML 元素属性映射配置</p>
+          <p class="text-sm text-gray-600 mb-3">
+            Playwright / HTML 元素属性映射配置
+          </p>
 
           <!-- Mappings List -->
           <div v-if="mappingList(step).length > 0" class="space-y-2 mb-3">
             <div
               v-for="(mapping, mappingIndex) in mappingList(step)"
-              :key="`${step.id}-mapping-${mappingIndex}`"
+              :key="`${step.id ?? index}-mapping-${mappingIndex}`"
               class="flex items-center gap-2 p-2 bg-gray-50 rounded border"
             >
               <div class="flex-1 grid grid-cols-4 gap-2">
@@ -499,6 +570,7 @@
               </div>
 
               <Button
+                type="button"
                 variant="destructive"
                 size="sm"
                 @click="removeMapping(index, mappingIndex)"
@@ -518,24 +590,125 @@
             添加新映射
           </button>
         </div>
+
+        <!-- 预览结果面板 -->
+        <div
+          v-if="previewResults[stepKey(step, index)] !== undefined"
+          class="mt-4 p-3 bg-gray-50 rounded border preview-panel"
+        >
+          <div class="flex items-center justify-between mb-2">
+            <h6 class="font-medium text-blue-800">预览结果</h6>
+            <div class="flex gap-1">
+              <Button
+                type="button"
+                v-if="previewResults[stepKey(step, index)]"
+                @click="togglePreviewPanel(stepKey(step, index))"
+                variant="ghost"
+                size="sm"
+              >
+                {{ previewPanelOpen[stepKey(step, index)] ? "收合" : "展开" }}
+              </Button>
+              <Button
+                type="button"
+                @click="clearPreviewResult(stepKey(step, index))"
+                variant="ghost"
+                size="sm"
+                class="text-red-500 hover:text-red-700"
+              >
+                清除
+              </Button>
+            </div>
+          </div>
+
+          <div v-show="previewPanelOpen[stepKey(step, index)]" class="mt-2">
+            <template
+              v-if="
+                previewResults[stepKey(step, index)] &&
+                typeof previewResults[stepKey(step, index)] === 'object' &&
+                !Array.isArray(previewResults[stepKey(step, index)]) &&
+                'items' in previewResults[stepKey(step, index)]
+              "
+            >
+              <div
+                v-if="previewResults[stepKey(step, index)].error"
+                class="p-3 bg-red-50 rounded border text-red-700"
+              >
+                {{ previewResults[stepKey(step, index)].error }}
+              </div>
+              <div v-else>
+                <div class="mb-2 text-sm font-medium">
+                  共找到 {{ previewResults[stepKey(step, index)].total }} 条结果
+                </div>
+                <div
+                  v-if="previewResults[stepKey(step, index)].items.length > 0"
+                  class="overflow-x-auto"
+                >
+                  <table class="w-full text-xs border">
+                    <thead class="bg-gray-100">
+                      <tr>
+                        <th class="p-2 border-b text-left">标题</th>
+                        <th class="p-2 border-b text-left">价格</th>
+                        <th class="p-2 border-b text-left">库存状态</th>
+                        <th class="p-2 border-b text-left">链接</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr
+                        v-for="(item, itemIndex) in previewResults[
+                          stepKey(step, index)
+                        ].items"
+                        :key="`${stepKey(step, index)}-${itemIndex}`"
+                        class="hover:bg-gray-50"
+                      >
+                        <td
+                          class="p-2 border-b max-w-xs truncate"
+                          :title="item.title || ''"
+                        >
+                          {{ item.title || "N/A" }}
+                        </td>
+                        <td class="p-2 border-b">{{ item.price || "N/A" }}</td>
+                        <td class="p-2 border-b">
+                          {{ item.availability || "N/A" }}
+                        </td>
+                        <td
+                          class="p-2 border-b max-w-xs truncate"
+                          :title="item.url || ''"
+                        >
+                          {{ item.url || "N/A" }}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div v-else class="p-3 text-gray-500">无匹配结果</div>
+              </div>
+            </template>
+          </div>
+        </div>
+        <div
+          v-else-if="isPreviewing[stepKey(step, index)]"
+          class="mt-4 p-3 bg-gray-50 rounded border preview-panel"
+        >
+          预览中...
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { reactive, computed, watch, ref, onMounted, onUnmounted } from "vue";
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import service from "@/service/request";
+import { EyeIcon } from "@lucide/vue";
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 
 const props = defineProps<{
   steps: any[];
 }>();
 
-const emit = defineEmits([
-  "update:steps",
-]);
+const emit = defineEmits(["update:steps"]);
 
 interface TargetField {
   name: string;
@@ -543,8 +716,6 @@ interface TargetField {
   type: string;
   required: boolean;
 }
-
-
 
 interface DatabaseModel {
   id: string;
@@ -579,6 +750,8 @@ interface StepState {
   keyMapping?: Record<string, string>;
   activeDropdownTarget: string | null;
   searchKeyword: string;
+  pickerSessionId: string;
+  allowPartial: boolean;
 }
 
 const CUSTOM_PREFIX = "custom:";
@@ -586,6 +759,16 @@ const CUSTOM_PREFIX = "custom:";
 const availableDatabaseModels = ref<DatabaseModel[]>([]);
 const isLoadingModels = ref(false);
 const modelLoadError = ref<string | null>(null);
+const columnsCache = reactive(new Map<string, DatabaseModel | null>());
+
+const previewResults = ref<Record<string, any>>({});
+const previewPanelOpen = ref<Record<string, boolean>>({});
+const isPreviewing = ref<Record<string, boolean>>({});
+
+const normalizeSelectorType = (type?: string): "css" | "xpath" => {
+  if (!type) return "css";
+  return type === "css_selector" || type === "css" ? "css" : "xpath";
+};
 
 /**
  * 兼容不同的响应结构：
@@ -626,7 +809,7 @@ const toModelName = (tableName: string) =>
     .replace(/_/g, " ")
     .replace(/\b\w/g, (letter: string) => letter.toUpperCase());
 
-const fetchDatabaseModels = async () => {
+const fetchDatabaseModels = async (forceRefresh = false) => {
   isLoadingModels.value = true;
   modelLoadError.value = null;
 
@@ -646,13 +829,16 @@ const fetchDatabaseModels = async () => {
       );
     }
 
-    // 并行请求各表字段，避免串行等待
     const results = await Promise.all(
       tables.map(async (tableItem: any): Promise<DatabaseModel | null> => {
         const tableName =
           typeof tableItem === "object" && tableItem !== null
             ? tableItem.table_name || tableItem.name || String(tableItem)
             : String(tableItem);
+
+        if (!forceRefresh && columnsCache.has(tableName)) {
+          return columnsCache.get(tableName) ?? null;
+        }
 
         try {
           const columnsResponse = await service.get(
@@ -668,17 +854,20 @@ const fetchDatabaseModels = async () => {
             required: col.required || false,
           }));
 
-          return {
+          const model: DatabaseModel = {
             id: tableName,
             name: toModelName(tableName),
             description: `数据库表：${tableName}`,
             fields,
           };
+          columnsCache.set(tableName, model);
+          return model;
         } catch (columnError) {
           console.error(
             `Failed to fetch columns for table ${tableName}:`,
             columnError,
           );
+          columnsCache.set(tableName, null);
           return null;
         }
       }),
@@ -714,7 +903,9 @@ const modelOptionsFor = (state: StepState): DatabaseModel[] => {
 };
 
 onMounted(() => {
-  fetchDatabaseModels();
+  if (props.steps.some((step) => step.mode === "api")) {
+    fetchDatabaseModels();
+  }
   document.addEventListener("click", handleClickOutside);
 });
 
@@ -740,7 +931,7 @@ const toggleDropdown = (
     state.activeDropdownTarget = null;
   } else {
     state.activeDropdownTarget = dropdownKey;
-    state.searchKeyword = ""; // 确保每次打开时搜索关键字为空
+    state.searchKeyword = "";
   }
 };
 
@@ -781,7 +972,7 @@ const selectSourceField = (
   state.customMode[target] = false;
   delete state.customDraft[target];
   state.activeDropdownTarget = null;
-  state.searchKeyword = ""; // 选择后清空搜索
+  state.searchKeyword = "";
   updateStepMappings(index, step, target, value, modelId);
 };
 
@@ -832,12 +1023,29 @@ function ensureStepStates() {
         keyMapping: {},
         activeDropdownTarget: null,
         searchKeyword: "",
+        pickerSessionId: "",
+        allowPartial: false,
       };
     }
   });
 }
 
 watch(() => props.steps, ensureStepStates, { immediate: true });
+
+watch(
+  () => props.steps,
+  (newSteps) => {
+    const hasApiModeSteps = newSteps.some((step) => step.mode === "api");
+    if (
+      hasApiModeSteps &&
+      availableDatabaseModels.value.length === 0 &&
+      !isLoadingModels.value
+    ) {
+      fetchDatabaseModels();
+    }
+  },
+  { deep: true },
+);
 
 const stepViews = computed(() =>
   props.steps
@@ -877,7 +1085,6 @@ const updateStepMappings = (
         source_key: sourceKey,
         target_field: target,
       };
-      // Only add model_id if it's provided
       if (modelId) {
         newMapping.model_id = modelId;
       }
@@ -939,11 +1146,9 @@ function getMappings(step: any): Mapping[] {
 function findMapping(step: any, target: string, modelId?: string) {
   const mappings = getMappings(step);
   if (modelId) {
-    // Try to find mapping with both target_field and model_id first
     let found = mappings.find(
       (m: Mapping) => m.target_field === target && m.model_id === modelId,
     );
-    // If not found, try to find mapping with just target_field (for backward compatibility)
     if (!found) {
       found = mappings.find((m: Mapping) => m.target_field === target);
     }
@@ -991,19 +1196,17 @@ const isCustomField = (
   return flag !== undefined
     ? flag
     : isCustomSource(findMapping(step, target, modelId)?.source_key);
-}
+};
 
-// Helper function to get mappings from step's parsing rules
 const mappingList = (step: any): Mapping[] => {
   const rules = rulesList(step);
   return rules[0]?.mappings || [];
 };
 
-// Add a new mapping to the step's first parsing rule
 const addMapping = (index: number, step: any) => {
   const newSteps = [...props.steps];
   const currentRules = [...rulesList(step)];
-  
+
   if (currentRules.length === 0) {
     currentRules.push({
       name: "默认解析规则",
@@ -1013,19 +1216,18 @@ const addMapping = (index: number, step: any) => {
       mappings: [],
     });
   }
-  
-  // Add new mapping to the first rule
+
   if (!currentRules[0].mappings) {
     currentRules[0].mappings = [];
   }
-  
+
   currentRules[0].mappings.push({
     type: "css",
     source_key: "",
     target_field: "",
     attr: "text",
   });
-  
+
   newSteps[index] = {
     ...step,
     parsing_rules: currentRules,
@@ -1033,12 +1235,11 @@ const addMapping = (index: number, step: any) => {
   emit("update:steps", newSteps);
 };
 
-// Remove a mapping from the step's first parsing rule
 const removeMapping = (index: number, mappingIndex: number) => {
   const newSteps = [...props.steps];
   const step = newSteps[index];
   const currentRules = [...rulesList(step)];
-  
+
   if (currentRules.length > 0 && Array.isArray(currentRules[0].mappings)) {
     currentRules[0].mappings.splice(mappingIndex, 1);
     newSteps[index] = {
@@ -1148,18 +1349,17 @@ const handleDatabaseModelChange = (
     const matchedRule =
       existingRules.find((r) => r.target_model === modelId) ||
       existingRules[idx];
-    // Filter mappings by model_id, but also include mappings without model_id for backward compatibility
-    let modelMappings = getMappings(step).filter((m: Mapping) => m.model_id === modelId);
+    let modelMappings = getMappings(step).filter(
+      (m: Mapping) => m.model_id === modelId,
+    );
     if (modelMappings.length === 0) {
-      // If no mappings found with specific model_id, try to find any mapping that matches target fields
-      const matchedRule = existingRules.find((r) => r.target_model === modelId);
       if (matchedRule && matchedRule.mappings) {
-        modelMappings = matchedRule.mappings.filter(
-          (m: Mapping) => {
-            const targetFieldNames = getTargetFields(state.modelIds).map(f => f.name);
-            return m.target_field && targetFieldNames.includes(m.target_field);
-          },
-        );
+        modelMappings = matchedRule.mappings.filter((m: Mapping) => {
+          const targetFieldNames = getTargetFields(state.modelIds).map(
+            (f) => f.name,
+          );
+          return m.target_field && targetFieldNames.includes(m.target_field);
+        });
       }
     }
 
@@ -1263,11 +1463,9 @@ const autoMapFields = (index: number, step: any, state: StepState) => {
     const nextMappings = Array.isArray(rule.mappings) ? [...rule.mappings] : [];
 
     for (const target of modelTargetFields) {
-      // Try to find existing mapping with both target_field and model_id first
       let existing = nextMappings.find(
         (m) => m.target_field === target.name && m.model_id === target.modelId,
       );
-      // If not found, try to find mapping with just target_field (for backward compatibility)
       if (!existing) {
         existing = nextMappings.find((m) => m.target_field === target.name);
       }
@@ -1448,6 +1646,166 @@ const handleManualJsonInput = (state: StepState) => {
     state.isUsingManualJson = true;
   } else {
     alert("请输入有效的 JSON 数据");
+  }
+};
+
+const togglePreviewPanel = (key: string) => {
+  previewPanelOpen.value[key] = !previewPanelOpen.value[key];
+};
+
+const clearPreviewResult = (key: string) => {
+  delete previewResults.value[key];
+};
+
+const runDryRun = async (index: number, step: any) => {
+  const key = stepKey(step, index);
+  isPreviewing.value[key] = true;
+  try {
+    const primaryRule = rulesList(step)[0] || {};
+    const rawMappings = Array.isArray(primaryRule.mappings)
+      ? primaryRule.mappings
+      : [];
+    const field_mappings = rawMappings
+      .filter((m: Mapping) => m.source_key || m.target_field)
+      .map((m: Mapping) => ({
+        source_key: m.source_key,
+        target_field: m.target_field,
+        selector: m.source_key,
+        type: normalizeSelectorType(m.type),
+        attr: m.attr || "text",
+      }));
+
+    const payload: Record<string, any> = {
+      target_url: step.target_url,
+      proxy: step.proxy,
+      timeout: step.timeout,
+      container_selector:
+        primaryRule.css_selector || step.container_selector || "",
+      field_mappings,
+    };
+
+    const response = await service.post("/scrape/dry-run", payload);
+    const responseData = response?.data?.data ?? response?.data ?? response;
+
+    previewResults.value[key] = {
+      items: responseData?.preview_items || [],
+      total: responseData?.total_matched || 0,
+      error: responseData?.error || null,
+    };
+    previewPanelOpen.value[key] = true;
+  } catch (error: any) {
+    previewResults.value[key] = {
+      items: [],
+      total: 0,
+      error: error?.message || "未知错误",
+    };
+    previewPanelOpen.value[key] = true;
+  } finally {
+    isPreviewing.value[key] = false;
+  }
+};
+
+const startPickerSession = async (index: number, step: any) => {
+  if (!step.target_url || String(step.target_url).trim() === "") {
+    alert("请先配置步骤的目标 URL");
+    return;
+  }
+
+  try {
+    const response = await service.post("/picker/sessions", {
+      target_url: step.target_url,
+    });
+    const data = response?.data?.data ?? response?.data ?? response;
+    const sessionId: string | undefined = data?.session_id || data?.sessionId;
+    const launchUrl: string | undefined = data?.launch_url || data?.launchUrl;
+
+    if (!sessionId) {
+      throw new Error("没有收到拾取会话数据");
+    }
+
+    const view = stepViews.value.find(
+      (s) => s.step === step && s.index === index,
+    );
+    if (view) {
+      view.state.pickerSessionId = sessionId;
+      view.state.allowPartial = false;
+    }
+
+    if (launchUrl) {
+      window.open(launchUrl, "_blank", "noopener,noreferrer");
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("创建拾取会话失败:", error);
+    alert(`创建拾取会话失败: ${message}`);
+  }
+};
+
+const fetchPickerData = async (index: number, step: any) => {
+  const state = stepViews.value.find(
+    (s) => s.step === step && s.index === index,
+  )?.state;
+  if (!state || !state.pickerSessionId) {
+    alert("请先创建拾取会话");
+    return;
+  }
+
+  try {
+    const response = await service.post(
+      `/picker/sessions/${state.pickerSessionId}/to-dry-run-payload`,
+      {
+        allow_partial: state.allowPartial,
+      },
+    );
+    const data = response?.data?.data ?? response?.data ?? response;
+
+    if (
+      !data ||
+      !Array.isArray(data.field_mappings) ||
+      !data.container_selector
+    ) {
+      throw new Error("没有收到拾取数据");
+    }
+
+    const newSteps = [...props.steps];
+    const currentStep = newSteps[index];
+    const rules = [...rulesList(currentStep)];
+
+    if (rules.length === 0) {
+      rules.push({
+        name: "默认解析规则",
+        target_model: currentStep.target_model || "pricing_inventory",
+        css_selector: data.container_selector,
+        mappings: [],
+      });
+    } else {
+      rules[0] = {
+        ...rules[0],
+        css_selector: data.container_selector,
+        mappings: data.field_mappings.map((mapping: any) => ({
+          type: normalizeSelectorType(mapping.type),
+          source_key: mapping.source_key,
+          target_field: mapping.target_field,
+          attr: mapping.attr || "text",
+        })),
+      };
+    }
+
+    newSteps[index] = {
+      ...currentStep,
+      parsing_rules: rules,
+    };
+    emit("update:steps", newSteps);
+    alert("拾取数据已成功填入！");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("获取拾取数据失败:", error);
+
+    if (message.includes("400") || message.includes("404")) {
+      alert(`拾取会话不存在或已过期: ${message}`);
+    } else {
+      alert(`获取拾取数据失败: ${message}`);
+    }
   }
 };
 </script>
