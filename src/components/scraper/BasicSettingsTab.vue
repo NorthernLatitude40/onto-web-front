@@ -15,36 +15,47 @@
       <Input
         id="taskName"
         v-model="localConfig.name"
-        placeholder="e.g., 用户数据爬取, 订单同步"
+        placeholder="books.toscrape 商品監控"
       />
     </div>
 
-    <!-- 描述 -->
-    <div class="form-group full-width mb-3">
-      <Label for="taskDesc">描述</Label>
+    <!-- 描述（精简排版） -->
+    <div class="form-group full-width mb-4 space-y-2">
+      <Label for="taskDesc" class="block">描述</Label>
       <Textarea
         id="taskDesc"
         v-model="localConfig.description"
-        placeholder="任务的详细说明..."
-        :rows="2"
+        placeholder="任务的简要说明..."
+        :rows="1"
       />
     </div>
 
     <!-- 基础执行参数（网格布局） -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-x-4 mb-3">
       <!-- Cron 定时排程 (合并自 22.txt) -->
-      <div class="form-group">
-        <Label for="cronSchedule">Cron 定时排程</Label>
+      <div class="form-group space-y-2 flex flex-col">
+        <Label for="cronSchedule" class="block">Cron 定时排程</Label>
         <Input
           id="cronSchedule"
           v-model="localConfig.cron_schedule"
           placeholder="0 0 * * * (每天 midnight)"
         />
+        <div class="flex gap-2 mt-1">
+          <Button @click="setCron('hourly')" variant="outline" size="sm"
+            >每小时</Button
+          >
+          <Button @click="setCron('daily')" variant="outline" size="sm"
+            >每天凌晨</Button
+          >
+          <Button @click="setCron('manual')" variant="outline" size="sm"
+            >手动</Button
+          >
+        </div>
       </div>
 
       <!-- 并发数 (合并自 22.txt) -->
-      <div class="form-group">
-        <Label for="concurrency">并发数 (Concurrency)</Label>
+      <div class="form-group space-y-2 flex flex-col">
+        <Label for="concurrency" class="block">并发数 (Concurrency)</Label>
         <Input
           id="concurrency"
           v-model.number="localConfig.concurrency"
@@ -53,31 +64,6 @@
           max="50"
           placeholder="5"
         />
-      </div>
-
-      <!-- 默认超时 -->
-      <div class="form-group">
-        <Label for="defaultTimeout">默认超时 (秒)</Label>
-        <Input
-          id="defaultTimeout"
-          v-model.number="localConfig.default_timeout"
-          type="number"
-          min="5"
-          max="300"
-          placeholder="30"
-        />
-        <p class="text-xs text-gray-500 mt-1">所有步骤的默认请求超时时间</p>
-      </div>
-
-      <!-- 默认代理 -->
-      <div class="form-group">
-        <Label for="defaultProxy">默认代理</Label>
-        <Input
-          id="defaultProxy"
-          v-model="localConfig.default_proxy"
-          placeholder="http://proxy.example.com:8080"
-        />
-        <p class="text-xs text-gray-500 mt-1">可在每个步骤中单独覆盖</p>
       </div>
     </div>
 
@@ -103,9 +89,34 @@
         v-show="advancedOpen"
         class="mt-4 pl-3 border-l-2 border-gray-200 space-y-3"
       >
+        <!-- 默认超时 -->
+        <div class="form-group full-width space-y-2">
+          <Label for="defaultTimeout" class="block">默认超时 (秒)</Label>
+          <Input
+            id="defaultTimeout"
+            v-model.number="localConfig.default_timeout"
+            type="number"
+            min="5"
+            max="300"
+            placeholder="30"
+          />
+          <p class="text-xs text-gray-500 mt-1">所有步骤的默认请求超时时间</p>
+        </div>
+
+        <!-- 默认代理 -->
+        <div class="form-group full-width space-y-2">
+          <Label for="defaultProxy" class="block">默认代理</Label>
+          <Input
+            id="defaultProxy"
+            v-model="localConfig.default_proxy"
+            placeholder="http://proxy.example.com:8080"
+          />
+          <p class="text-xs text-gray-500 mt-1">可在每个步骤中单独覆盖</p>
+        </div>
+
         <!-- 默认目标 URL (合并自 22.txt) -->
-        <div class="form-group full-width">
-          <Label for="targetUrl">默认目标 URL</Label>
+        <div class="form-group full-width space-y-2">
+          <Label for="targetUrl" class="block">默认目标 URL</Label>
           <Input
             id="targetUrl"
             v-model="localConfig.target_url"
@@ -114,8 +125,10 @@
         </div>
 
         <!-- 默认用户代理 -->
-        <div class="form-group full-width">
-          <Label for="defaultUserAgent">默认用户代理 (User-Agent)</Label>
+        <div class="form-group full-width space-y-2">
+          <Label for="defaultUserAgent" class="block"
+            >默认用户代理 (User-Agent)</Label
+          >
           <Input
             id="defaultUserAgent"
             v-model="localConfig.default_user_agent"
@@ -125,8 +138,10 @@
         </div>
 
         <!-- 默认视口大小 -->
-        <div class="form-group full-width">
-          <Label for="defaultViewport">默认视口大小 (Viewport)</Label>
+        <div class="form-group full-width space-y-2">
+          <Label for="defaultViewport" class="block"
+            >默认视口大小 (Viewport)</Label
+          >
           <Input
             id="defaultViewport"
             v-model="localConfig.default_viewport"
@@ -138,8 +153,8 @@
         </div>
 
         <!-- 默认执行 JavaScript -->
-        <div class="form-group full-width">
-          <Label for="defaultScript">默认执行 JavaScript</Label>
+        <div class="form-group full-width space-y-2">
+          <Label for="defaultScript" class="block">默认执行 JavaScript</Label>
           <Textarea
             id="defaultScript"
             v-model="localConfig.default_script"
@@ -159,6 +174,7 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 import { ChevronDown } from "lucide-vue-next";
 import { ref, watch } from "vue";
 
@@ -194,9 +210,11 @@ export interface ScraperConfig {
   steps?: ScraperStep[];
 }
 
-const props = defineProps<{
-  config: ScraperConfig;
-}>();
+const props = withDefaults(defineProps<{
+  config?: ScraperConfig;
+}>(), {
+  config: () => ({}),
+});
 
 const emit = defineEmits<{
   (e: "update:config", value: ScraperConfig): void;
@@ -206,6 +224,16 @@ const emit = defineEmits<{
 const advancedOpen = ref(false);
 function toggleAdvanced() {
   advancedOpen.value = !advancedOpen.value;
+}
+
+// Cron 快捷设置
+function setCron(type: string) {
+  const cronMap: Record<string, string> = {
+    hourly: "0 * * * *",
+    daily: "0 0 * * *",
+    manual: "",
+  };
+  localConfig.value.cron_schedule = cronMap[type] || "";
 }
 
 // 本地配置状态以便双向绑定

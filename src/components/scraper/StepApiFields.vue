@@ -1,15 +1,15 @@
 <template>
   <div>
-    <div class="form-group full-width mb-3">
-      <Label>请求 URL</Label>
+    <div class="form-group full-width mb-3 space-y-2">
+      <Label class="block">请求 URL</Label>
       <Input
         v-model="step.target_url"
         placeholder="https://example.com/api/endpoint"
       />
     </div>
 
-    <div class="form-group full-width mb-3">
-      <Label>请求方式</Label>
+    <div class="form-group full-width mb-3 space-y-2">
+      <Label class="block">请求方式</Label>
       <Select v-model="step.method">
         <SelectTrigger class="w-full">
           <SelectValue placeholder="选择请求方法..." />
@@ -23,8 +23,8 @@
       </Select>
     </div>
 
-    <div class="form-group full-width mb-3">
-      <Label>请求参数 (JSON)</Label>
+    <div class="form-group full-width mb-3 space-y-2">
+      <Label class="block">请求参数 (JSON)</Label>
       <Textarea
         v-model="step.params_json"
         placeholder='{"param1": "value1", "param2": "value2"}'
@@ -32,8 +32,8 @@
       />
     </div>
 
-    <div class="form-group full-width mb-3">
-      <Label>Headers (JSON)</Label>
+    <div class="form-group full-width mb-3 space-y-2">
+      <Label class="block">Headers (JSON)</Label>
       <Textarea
         v-model="step.headers_json"
         placeholder='{"Content-Type": "application/json"}'
@@ -41,8 +41,8 @@
       />
     </div>
 
-    <div class="form-group full-width mb-3">
-      <Label>超时时间 (秒)</Label>
+    <div class="form-group full-width mb-3 space-y-2">
+      <Label class="block">超时时间 (秒)</Label>
       <Input
         v-model.number="step.timeout"
         type="number"
@@ -75,16 +75,16 @@
       </button>
       
       <div v-if="showAdvanced" class="mt-4 space-y-3">
-        <div class="form-group full-width mb-3">
-          <Label>User-Agent 覆盖</Label>
+        <div class="form-group full-width mb-3 space-y-2">
+          <Label class="block">User-Agent 覆盖</Label>
           <Input
             v-model="step.user_agent"
             placeholder="自定义 User-Agent (可选)"
           />
         </div>
 
-        <div class="form-group full-width mb-3">
-          <Label>代理覆盖</Label>
+        <div class="form-group full-width mb-3 space-y-2">
+          <Label class="block">代理覆盖</Label>
           <Input
             v-model="step.proxy"
             placeholder="http://user:pass@host:port 或留空使用默认代理"

@@ -44,16 +44,17 @@
           </template>
 
           <div class="step-card-content">
-            <div class="form-group full-width mb-3">
-              <Label>步骤名称</Label>
+            <!-- Basic step fields (always visible) -->
+            <div class="form-group full-width mb-3 space-y-2">
+              <Label class="block">步骤名称</Label>
               <Input
                 v-model="step.step_name"
                 placeholder="例如: 初始请求, 详情页抓取"
               />
             </div>
-
-            <div class="form-group full-width mb-3">
-              <Label>爬取模式</Label>
+ 
+            <div class="form-group full-width mb-3 space-y-2">
+              <Label class="block">爬取模式</Label>
               <Select v-model="step.mode">
                 <SelectTrigger class="w-full">
                   <SelectValue placeholder="选择爬取模式..." />
@@ -64,7 +65,8 @@
                 </SelectContent>
               </Select>
             </div>
-
+ 
+            <!-- Core fields (always visible) -->
             <component :is="fieldComponents[step.mode]" :step="step" />
           </div>
         </Card>

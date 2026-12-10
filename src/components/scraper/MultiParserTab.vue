@@ -45,9 +45,9 @@
               </Button>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-2">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-x-4 mb-2">
               <!-- Parser Type -->
-              <div>
+              <div class="flex flex-col">
                 <Label>解析器类型</Label>
                 <Select
                   v-model="rule.type"
@@ -66,7 +66,7 @@
               </div>
 
               <!-- Output Field -->
-              <div>
+              <div class="flex flex-col">
                 <Label>输出字段</Label>
                 <Input v-model="rule.output_field" placeholder="data.items" />
               </div>
