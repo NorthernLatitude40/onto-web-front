@@ -255,7 +255,7 @@ export function useScraperConfig() {
         }
     }
 
-    // 載入單一詳情
+        // 載入單一詳情
     const loadSelectedConfig = async () => {
         const requestedId = selectedConfigId.value
         if (!requestedId) {
@@ -295,44 +295,28 @@ export function useScraperConfig() {
                         rules = [{ name: '默认解析规则', jsonpath: '', output_field: 'field' }]
                     }
 
-                    // Handle action_config (new unified format) or legacy fields
-                    let target_url = ''
-                    let method = 'GET'
-                    let params_obj = {}
-                    let headers_obj = {}
-                    let wait_selector = ''
-                    let script = ''
-                    let playwright_headers = ''
+                    // 后端把 method / params / headers 存在步骤最外层，action_config 里只有
+                    // type / url / wait_selector / script / playwright_headers。
+                    // 所以：先读步骤最外层，再退回 action_config，最后才用默认值。
+                    const config = step.action_config || {}
+                    const target_url = config.url || step.target_url || ''
+                    const method = step.method || config.method || 'GET'
+                    const params_obj = step.params || config.params || {}
+                    const headers_obj = step.headers || config.headers || {}
+                    const wait_selector = config.wait_selector || step.wait_selector || ''
+                    const script = config.script || step.script || ''
+                    const playwright_headers = config.playwright_headers || step.playwright_headers || ''
 
-                    if (step.action_config) {
-                        // New unified format with action_config
-                        const config = step.action_config
-                        target_url = config.url || ''
-                        method = config.method || 'GET'
-                        params_obj = config.params || {}
-                        headers_obj = config.headers || {}
-
-                        if (config.type === 'playwright') {
-                            wait_selector = config.wait_selector || ''
-                            script = config.script || ''
-                            playwright_headers = config.playwright_headers || ''
-                        }
-                    } else {
-                        // Legacy format with individual fields
-                        target_url = step.target_url || ''
-                        method = step.method || 'GET'
-                        params_obj = step.params || {}
-                        headers_obj = step.headers || {}
-                        wait_selector = step.wait_selector || ''
-                        script = step.script || ''
-                    }
+                    // 爬取模式：优先用步骤自己的 mode，其次看 action_config.type
+                    const actionType = config.type ?? config.action_type
+                    const mode = step.mode || (actionType === 'api' ? 'api' : 'playwright')
 
                     return {
                         ...step,
                         id: String(step.id || `step${idx + 1}`),
                         name: step.name || '未命名步骤',
                         step_name: step.name || '未命名步骤',
-                        mode: step.mode || (step.action_config?.action_type === 'api' ? 'api' : 'playwright'),
+                        mode: mode,
                         target_url: target_url,
                         method: method,
                         params_json: typeof step.params_json === 'string' ? step.params_json : JSON.stringify(params_obj),
