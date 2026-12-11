@@ -452,8 +452,6 @@ const {
   messageType,
   formData,
   steps,
-  globalParsingRules,
-  parsing_rules,
   // fetchProjects, // Unused
   fetchConfigs,
   loadSelectedConfig,
@@ -480,7 +478,6 @@ const {
   importResult,
   showCreateConfigForm,
   deleteProject,
-  jsonpath,
 } = useScraperConfig();
 
 // 按 group 字段分组项目
