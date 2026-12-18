@@ -448,7 +448,7 @@
         </div>
 
         <!-- 步骤级 CSS Selector -->
-        <div class="rule-section mb-2 mt-4">
+        <div v-if="!isApiStep(step)" class="rule-section mb-2 mt-4">
           <Label>CSS Selector</Label>
           <Textarea
             :model-value="rulesList(step)[0]?.css_selector ?? ''"
@@ -464,7 +464,7 @@
         </div>
 
         <!-- Picker Session Integration -->
-        <div class="rule-section mb-2 mt-4">
+        <div v-if="!isApiStep(step)" class="rule-section mb-2 mt-4">
           <Label>可视化点选工具</Label>
 
           <div class="mb-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
@@ -646,10 +646,15 @@
                   <table class="w-full text-xs border">
                     <thead class="bg-gray-100">
                       <tr>
-                        <th class="p-2 border-b text-left">标题</th>
-                        <th class="p-2 border-b text-left">价格</th>
-                        <th class="p-2 border-b text-left">库存状态</th>
-                        <th class="p-2 border-b text-left">链接</th>
+                        <th
+                          v-for="col in previewColumns(
+                            previewResults[stepKey(step, index)].items,
+                          )"
+                          :key="col"
+                          class="p-2 border-b text-left"
+                        >
+                          {{ col }}
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -661,20 +666,14 @@
                         class="hover:bg-gray-50"
                       >
                         <td
+                          v-for="col in previewColumns(
+                            previewResults[stepKey(step, index)].items,
+                          )"
+                          :key="col"
                           class="p-2 border-b max-w-xs truncate"
-                          :title="item.title || ''"
+                          :title="formatCell(item[col])"
                         >
-                          {{ item.title || "N/A" }}
-                        </td>
-                        <td class="p-2 border-b">{{ item.price || "N/A" }}</td>
-                        <td class="p-2 border-b">
-                          {{ item.availability || "N/A" }}
-                        </td>
-                        <td
-                          class="p-2 border-b max-w-xs truncate"
-                          :title="item.url || ''"
-                        >
-                          {{ item.url || "N/A" }}
+                          {{ formatCell(item[col]) }}
                         </td>
                       </tr>
                     </tbody>
@@ -707,6 +706,58 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 const props = defineProps<{
   steps: any[];
 }>();
+
+/**
+ * Helper function to check if a step is an API step
+ */
+const isApiStep = (step: any): boolean => {
+  return step.mode === "api";
+};
+
+const previewColumns = (items: any[]): string[] => {
+  const cols: string[] = [];
+  for (const it of items || []) {
+    for (const k of Object.keys(it || {})) {
+      if (!cols.includes(k)) cols.push(k);
+    }
+  }
+  return cols;
+};
+
+const formatCell = (v: any): string => {
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "object") return JSON.stringify(v);
+  return String(v);
+};
+
+/**
+ * Parse JSON object from string, return empty object on error
+ */
+const parseJsonObject = (
+  jsonString: string | null | undefined,
+): Record<string, any> => {
+  if (!jsonString) return {};
+  try {
+    const parsed = JSON.parse(jsonString);
+    return typeof parsed === "object" && parsed !== null ? parsed : {};
+  } catch (e) {
+    console.warn("Failed to parse JSON object:", e, jsonString);
+    return {};
+  }
+};
+
+/**
+ * Parse JSON value that could be object, array, or primitive
+ */
+const parseJsonAny = (jsonString: string | null | undefined): any => {
+  if (!jsonString) return null;
+  try {
+    return JSON.parse(jsonString);
+  } catch (e) {
+    console.warn("Failed to parse JSON:", e, jsonString);
+    return null;
+  }
+};
 
 const emit = defineEmits(["update:steps"]);
 
@@ -1683,6 +1734,18 @@ const runDryRun = async (index: number, step: any) => {
         primaryRule.css_selector || step.container_selector || "",
       field_mappings,
     };
+
+    // API 步骤：与正式执行保持一致（POST 时 params_json 作为请求体）
+    if (step.mode === "api") {
+      payload.mode = "api";
+      payload.method = step.method === "POST" ? "POST" : "GET";
+      payload.headers = parseJsonObject(step.headers_json);
+      if (payload.method === "POST") {
+        payload.body = parseJsonAny(step.params_json);
+      } else {
+        payload.params = parseJsonObject(step.params_json);
+      }
+    }
 
     const response = await service.post("/scrape/dry-run", payload);
     const responseData = response?.data?.data ?? response?.data ?? response;
