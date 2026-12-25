@@ -153,11 +153,18 @@ export interface DryRunRequest {
     limit?: number;
 }
 
+export interface PipelineStats {
+    valid_count: number;
+    rejected_count: number;
+    duplicate_count: number;
+}
+
 export interface DryRunResponse {
     success: boolean;
     total_matched: number;
     preview_items: Array<Record<string, any>>;
     error?: string;
+    pipeline_stats?: PipelineStats;
 }
 
 export const dryRunScrape = async (request: DryRunRequest): Promise<DryRunResponse> => {

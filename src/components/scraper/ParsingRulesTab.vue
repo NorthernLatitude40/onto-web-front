@@ -626,7 +626,7 @@
                 previewResults[stepKey(step, index)] &&
                 typeof previewResults[stepKey(step, index)] === 'object' &&
                 !Array.isArray(previewResults[stepKey(step, index)]) &&
-                'items' in previewResults[stepKey(step, index)]
+                ('items' in previewResults[stepKey(step, index)] || 'error' in previewResults[stepKey(step, index)])
               "
             >
               <div
@@ -636,6 +636,25 @@
                 {{ previewResults[stepKey(step, index)].error }}
               </div>
               <div v-else>
+                <!-- Pipeline Stats Bar -->
+                <div v-if="previewResults[stepKey(step, index)].pipeline_stats" class="mb-2">
+                  <div class="flex gap-4 text-xs">
+                    <div class="flex items-center gap-1">
+                      <span class="text-green-600">✓</span>
+                      <span>有效: {{ previewResults[stepKey(step, index)].pipeline_stats.valid_count }}</span>
+                    </div>
+                    <div class="flex items-center gap-1">
+                      <span class="text-red-600">✗</span>
+                      <span>拒绝: {{ previewResults[stepKey(step, index)].pipeline_stats.rejected_count }}</span>
+                    </div>
+                    <div class="flex items-center gap-1">
+                      <span class="text-blue-600">≈</span>
+                      <span>重复: {{ previewResults[stepKey(step, index)].pipeline_stats.duplicate_count }}</span>
+                    </div>
+                  </div>
+                </div>
+                
+                <!-- Total Matched Count -->
                 <div class="mb-2 text-sm font-medium">
                   共找到 {{ previewResults[stepKey(step, index)].total }} 条结果
                 </div>
@@ -1748,12 +1767,35 @@ const runDryRun = async (index: number, step: any) => {
     }
 
     const response = await service.post("/scrape/dry-run", payload);
-    const responseData = response?.data?.data ?? response?.data ?? response;
+    // Handle different response formats: RFC 7807 ProblemDetails, wrapped data, or direct data
+    let responseData = response?.data ?? response;
+    
+    // Unwrap if response is a ProblemDetails error
+    if (responseData && typeof responseData === 'object' && !Array.isArray(responseData)) {
+      const keys = Object.keys(responseData);
+      // Check for RFC 7807 ProblemDetails structure
+      if ((keys.length === 1 && keys[0] === 'detail') ||
+          (keys.includes('type') && keys.includes('title') && keys.includes('status'))) {
+        previewResults.value[key] = {
+          items: [],
+          total: 0,
+          error: responseData.detail || JSON.stringify(responseData),
+        };
+        isPreviewing.value[key] = false;
+        return;
+      }
+    }
+    
+    // Unwrap nested data structure if present
+    if (responseData && typeof responseData === 'object' && 'data' in responseData) {
+      responseData = responseData.data;
+    }
 
     previewResults.value[key] = {
       items: responseData?.preview_items || [],
       total: responseData?.total_matched || 0,
       error: responseData?.error || null,
+      pipeline_stats: responseData?.pipeline_stats || { valid_count: 0, rejected_count: 0, duplicate_count: 0 },
     };
     previewPanelOpen.value[key] = true;
   } catch (error: any) {
